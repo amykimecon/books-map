@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Books Around the World</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #FAFAF5;
+      --text: #2C2820;
+      --muted: #7A7060;
+      --border: #D9D3C7;
+      --unvisited: #E0DAD0;
+      --border-country: #C5BFB5;
+      --sage-1: #C8D5BF;
+      --sage-2: #8FAF80;
+      --sage-3: #5A8A63;
+      --sage-4: #2E6040;
+      --accent: #5A8A63;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 1.5rem 2rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 1.8rem;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+
+    #sync-status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    #sync-status.loading { color: var(--accent); }
+    #sync-status.error   { color: #b85c4a; }
+
+    #map-container {
+      flex: 1;
+      position: relative;
+      min-height: 400px;
+    }
+
+    #map-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .country {
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .country:hover { opacity: 0.75; }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s;
+      max-width: 220px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      z-index: 100;
+    }
+    #tooltip.visible { opacity: 1; }
+    #tooltip .tt-country {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+    }
+    #tooltip .tt-count { color: var(--muted); margin-bottom: 0.3rem; }
+    #tooltip .tt-books { list-style: none; }
+    #tooltip .tt-books li { color: var(--text); }
+    #tooltip .tt-books li::before { content: "· "; color: var(--accent); }
+
+    /* Stats bar */
+    #stats-bar {
+      border-top: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      gap: 2.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+    .stat-value {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.6rem;
+      font-weight: 300;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    /* Legend */
+    #legend {
+      position: absolute;
+      bottom: 1.2rem;
+      right: 1.5rem;
+      background: rgba(250,250,245,0.92);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.6rem 0.85rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      backdrop-filter: blur(4px);
+    }
+    #legend .legend-title {
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 0.45rem;
+      font-size: 0.68rem;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Loading overlay */
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+    #loading-overlay.hidden { display: none; }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Setup banner */
+    #setup-banner {
+      background: #f0f5ed;
+      border: 1px solid #c0d4b8;
+      border-radius: 6px;
+      padding: 0.75rem 1.1rem;
+      margin: 0.75rem 2rem;
+      font-size: 0.83rem;
+      color: #3a5c42;
+      display: none;
+    }
+    #setup-banner code {
+      background: rgba(0,0,0,0.06);
+      border-radius: 3px;
+      padding: 0 0.3em;
+      font-size: 0.9em;
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 1rem; }
+      h1 { font-size: 1.4rem; }
+      #stats-bar { padding: 0.85rem 1rem; gap: 1.5rem; }
+      #legend { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Books Around the World</h1>
+  <span id="sync-status">—</span>
+</header>
+
+<div id="setup-banner">
+  Open this file in a text editor and set your Goodreads user ID:&nbsp;
+  <code>const GOODREADS_USER_ID = "149124017";</code>&nbsp;
+  Your ID is the number in your Goodreads profile URL.
+</div>
+
+<div id="map-container">
+  <div id="loading-overlay"><div class="spinner"></div></div>
+  <div id="legend">
+    <div class="legend-title">Books read</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#E0DAD0"></div> None</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#C8D5BF"></div> 1</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#8FAF80"></div> 2–5</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#5A8A63"></div> 6–15</div>
+    <div class="legend-row"><div class="legend-swatch" style="background:#2E6040"></div> 16+</div>
+  </div>
+</div>
+
+<div id="stats-bar">
+  <div class="stat"><span class="stat-value" id="stat-books">—</span><span class="stat-label">Books read</span></div>
+  <div class="stat"><span class="stat-value" id="stat-countries">—</span><span class="stat-label">Countries</span></div>
+  <div class="stat"><span class="stat-value" id="stat-top">—</span><span class="stat-label">Most read from</span></div>
+</div>
+
+<div id="tooltip">
+  <div class="tt-country" id="tt-name"></div>
+  <div class="tt-count" id="tt-count"></div>
+  <ul class="tt-books" id="tt-books"></ul>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script>
+// ============================================================
+// CONFIGURATION — edit these two values
+// ============================================================
+const GOODREADS_USER_ID = "149124017";
+
+// Add entries here for authors Wikidata can't find, or to override
+// author nationality with a book's setting country.
+// Format: "Exact Author Name": "Country Name"
+const COUNTRY_OVERRIDES = {
+  // "Elena Ferrante": "Italy",
+  // "Stieg Larsson": "Sweden",
+};
+// ============================================================
+
+const CACHE_KEY_AUTHORS = "booksmap_authors_v1";
+const CACHE_KEY_RSS     = "booksmap_rss_v1";
+const RSS_TTL_MS        = 6 * 60 * 60 * 1000; // 6 hours
+
+// ISO numeric → country name (subset used by Natural Earth / world-atlas)
+// We build the reverse map at runtime from the GeoJSON properties.
+// Wikidata country label → ISO numeric (covers most common results)
+const COUNTRY_ISO_MAP = {
+  "United States": 840, "United States of America": 840,
+  "United Kingdom": 826, "Great Britain": 826, "England": 826,
+  "France": 250, "Germany": 276, "Russia": 643, "Soviet Union": 643,
+  "Japan": 392, "China": 156, "India": 356, "Brazil": 76,
+  "Canada": 124, "Australia": 36, "Argentina": 32, "Mexico": 484,
+  "Italy": 380, "Spain": 724, "Portugal": 620, "Netherlands": 528,
+  "Sweden": 752, "Norway": 578, "Denmark": 208, "Finland": 246,
+  "Poland": 616, "Czech Republic": 203, "Czechia": 203,
+  "Hungary": 348, "Romania": 642, "Bulgaria": 100,
+  "Austria": 40, "Switzerland": 756, "Belgium": 56,
+  "Greece": 300, "Turkey": 792, "Israel": 376,
+  "Egypt": 818, "Nigeria": 566, "South Africa": 710, "Kenya": 404,
+  "Ethiopia": 231, "Morocco": 504, "Algeria": 12, "Ghana": 288,
+  "Colombia": 170, "Chile": 152, "Peru": 604, "Venezuela": 862,
+  "Cuba": 192, "Jamaica": 388, "Haiti": 332,
+  "Iran": 364, "Iraq": 368, "Pakistan": 586, "Afghanistan": 4,
+  "Bangladesh": 50, "Sri Lanka": 144, "Nepal": 524,
+  "South Korea": 410, "Korea": 410, "North Korea": 408,
+  "Vietnam": 704, "Thailand": 764, "Indonesia": 360,
+  "Philippines": 608, "Malaysia": 458, "Singapore": 702,
+  "New Zealand": 554, "Ireland": 372, "Scotland": 826,
+  "Wales": 826, "Ukraine": 804, "Belarus": 112,
+  "Lithuania": 440, "Latvia": 428, "Estonia": 233,
+  "Slovakia": 703, "Slovenia": 705, "Croatia": 191,
+  "Serbia": 688, "Bosnia and Herzegovina": 70,
+  "Albania": 8, "Macedonia": 807, "North Macedonia": 807,
+  "Iceland": 352, "Luxembourg": 442, "Malta": 470,
+  "Cyprus": 196, "Georgia": 268, "Armenia": 51, "Azerbaijan": 31,
+  "Kazakhstan": 398, "Uzbekistan": 860, "Turkmenistan": 795,
+  "Tajikistan": 762, "Kyrgyzstan": 417,
+  "Saudi Arabia": 682, "United Arab Emirates": 784,
+  "Jordan": 400, "Lebanon": 422, "Syria": 760, "Yemen": 887,
+  "Oman": 512, "Qatar": 634, "Kuwait": 414, "Bahrain": 48,
+  "Libya": 434, "Tunisia": 788, "Sudan": 736, "Somalia": 706,
+  "Tanzania": 834, "Uganda": 800, "Rwanda": 646,
+  "Democratic Republic of the Congo": 180, "Congo": 178,
+  "Cameroon": 120, "Ivory Coast": 384, "Côte d'Ivoire": 384,
+  "Senegal": 686, "Mali": 466, "Burkina Faso": 854,
+  "Zimbabwe": 716, "Zambia": 894, "Mozambique": 508,
+  "Madagascar": 450, "Botswana": 72, "Namibia": 516,
+  "Ecuador": 218, "Bolivia": 68, "Paraguay": 600, "Uruguay": 858,
+  "Guatemala": 320, "Honduras": 340, "El Salvador": 222,
+  "Nicaragua": 558, "Costa Rica": 188, "Panama": 591,
+  "Trinidad and Tobago": 780, "Dominican Republic": 214,
+  "Puerto Rico": 630,
+};
+
+// ── State ──────────────────────────────────────────────────
+let countryData   = {};   // isoNum → { count, books: [{title, author}] }
+let isoNumToName  = {};   // isoNum → country name (from GeoJSON)
+let authorCache   = {};   // author name → isoNum (or null)
+let worldTopo     = null;
+
+// ── DOM refs ───────────────────────────────────────────────
+const statusEl   = document.getElementById("sync-status");
+const tooltip    = document.getElementById("tooltip");
+const overlay    = document.getElementById("loading-overlay");
+const setupBanner= document.getElementById("setup-banner");
+
+// ── Entry point ────────────────────────────────────────────
+(async function main() {
+  if (GOODREADS_USER_ID === "YOUR_ID_HERE") {
+    setupBanner.style.display = "block";
+    setStatus("Add your Goodreads user ID to get started", "");
+    await loadMap({}); // show empty map
+    return;
+  }
+
+  loadAuthorCache();
+  setStatus("Loading map…", "loading");
+
+  try {
+    const [topoData, books] = await Promise.all([
+      fetchWorldTopo(),
+      fetchBooks(),
+    ]);
+    worldTopo = topoData;
+    buildCountryData(books);
+    renderMap(worldTopo, countryData);
+    updateStats();
+    setStatus(`Synced · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, "");
+    enrichCountries(books);
+  } catch (err) {
+    setStatus("Could not load — see console", "error");
+    console.error(err);
+    if (worldTopo) renderMap(worldTopo, countryData);
+  }
+})();
+
+// ── Fetch world topology ───────────────────────────────────
+async function fetchWorldTopo() {
+  const r = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+  if (!r.ok) throw new Error("Failed to fetch world atlas");
+  return r.json();
+}
+
+// ── Fetch Goodreads RSS ────────────────────────────────────
+async function fetchBooks() {
+  const cached = sessionCache(CACHE_KEY_RSS);
+  if (cached) return cached;
+
+  const rssUrl = `https://www.goodreads.com/review/list_rss/${GOODREADS_USER_ID}?shelf=read&per_page=200`;
+  const proxy  = `https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`;
+
+  setStatus("Fetching your books…", "loading");
+  const r = await fetch(proxy);
+  if (!r.ok) throw new Error("Proxy fetch failed");
+  const json = await r.json();
+
+  const parser = new DOMParser();
+  const xml    = parser.parseFromString(json.contents, "text/xml");
+  const items  = Array.from(xml.querySelectorAll("item"));
+
+  const books = items.map(item => ({
+    title:  item.querySelector("title")?.textContent?.trim() || "Unknown",
+    author: item.querySelector("author_name")?.textContent?.trim()
+         || item.querySelector("author")?.textContent?.trim()
+         || "Unknown",
+  })).filter(b => b.author !== "Unknown");
+
+  sessionCache(CACHE_KEY_RSS, books);
+  return books;
+}
+
+// ── Build country → books map from cached author data ─────
+function buildCountryData(books) {
+  countryData = {};
+  for (const book of books) {
+    const iso = resolveAuthorISO(book.author);
+    if (!iso) continue;
+    if (!countryData[iso]) countryData[iso] = { count: 0, books: [] };
+    countryData[iso].count++;
+    countryData[iso].books.push(book);
+  }
+}
+
+function resolveAuthorISO(author) {
+  if (COUNTRY_OVERRIDES[author]) {
+    return COUNTRY_ISO_MAP[COUNTRY_OVERRIDES[author]] || null;
+  }
+  return authorCache[author] ?? null;
+}
+
+// ── Progressive enrichment: look up unknown authors ───────
+async function enrichCountries(books) {
+  const unknownAuthors = [...new Set(
+    books.map(b => b.author).filter(a => !(a in authorCache) && !COUNTRY_OVERRIDES[a])
+  )];
+
+  if (unknownAuthors.length === 0) return;
+  setStatus(`Looking up ${unknownAuthors.length} authors…`, "loading");
+
+  let resolved = 0;
+  for (const author of unknownAuthors) {
+    const iso = await wikidataLookup(author);
+    authorCache[author] = iso;
+    resolved++;
+
+    if (iso && !countryData[iso]) countryData[iso] = { count: 0, books: [] };
+    if (iso) {
+      const authorBooks = books.filter(b => b.author === author);
+      for (const b of authorBooks) {
+        countryData[iso].count++;
+        countryData[iso].books.push(b);
+      }
+      updateCountryColor(iso);
+    }
+
+    if (resolved % 5 === 0) {
+      saveAuthorCache();
+      updateStats();
+      setStatus(`Looking up authors… (${resolved}/${unknownAuthors.length})`, "loading");
+    }
+    await sleep(120); // be gentle with Wikidata rate limits
+  }
+
+  saveAuthorCache();
+  updateStats();
+  setStatus(`Synced · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, "");
+}
+
+// ── Wikidata author nationality lookup ─────────────────────
+async function wikidataLookup(author) {
+  try {
+    // Step 1: search for the author entity
+    const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(author)}&language=en&type=item&limit=3&format=json&origin=*`;
+    const s = await fetch(searchUrl);
+    const sj = await s.json();
+    const candidates = sj.search || [];
+
+    // find the best candidate (prefer "writer", "author", "novelist" in description)
+    let entityId = null;
+    for (const c of candidates) {
+      const desc = (c.description || "").toLowerCase();
+      if (desc.includes("writer") || desc.includes("author") || desc.includes("novelist")
+          || desc.includes("poet") || desc.includes("playwright") || desc.includes("journalist")) {
+        entityId = c.id;
+        break;
+      }
+    }
+    if (!entityId && candidates.length) entityId = candidates[0].id;
+    if (!entityId) return null;
+
+    // Step 2: get P27 (country of citizenship) claims
+    const claimsUrl = `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${entityId}&property=P27&format=json&origin=*`;
+    const c = await fetch(claimsUrl);
+    const cj = await c.json();
+    const claims = cj.claims?.P27;
+    if (!claims || !claims.length) return null;
+
+    const countryQid = claims[0].mainsnak?.datavalue?.value?.id;
+    if (!countryQid) return null;
+
+    // Step 3: resolve country Q-ID to name
+    const labelUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${countryQid}&props=labels&languages=en&format=json&origin=*`;
+    const l = await fetch(labelUrl);
+    const lj = await l.json();
+    const countryName = lj.entities?.[countryQid]?.labels?.en?.value;
+    if (!countryName) return null;
+
+    return COUNTRY_ISO_MAP[countryName] || null;
+  } catch {
+    return null;
+  }
+}
+
+// ── Render D3 map ─────────────────────────────────────────
+function renderMap(topo, data) {
+  overlay.classList.add("hidden");
+
+  const container = document.getElementById("map-container");
+  const W = container.clientWidth  || 800;
+  const H = container.clientHeight || 480;
+
+  d3.select("#map-container svg").remove();
+
+  const svg = d3.select("#map-container")
+    .append("svg")
+    .attr("viewBox", `0 0 ${W} ${H}`)
+    .attr("preserveAspectRatio", "xMidYMid meet");
+
+  const projection = d3.geoNaturalEarth1()
+    .scale(W / 6.4)
+    .translate([W / 2, H / 2]);
+
+  const path = d3.geoPath().projection(projection);
+  const countries = topojson.feature(topo, topo.objects.countries);
+
+  // Build isoNum→name from GeoJSON (world-atlas doesn't include names,
+  // so we match our COUNTRY_ISO_MAP in reverse for tooltip labels)
+  const isoToName = {};
+  for (const [name, iso] of Object.entries(COUNTRY_ISO_MAP)) {
+    if (!isoToName[iso]) isoToName[iso] = name;
+  }
+
+  svg.selectAll(".country")
+    .data(countries.features)
+    .enter()
+    .append("path")
+    .attr("class", "country")
+    .attr("d", path)
+    .attr("fill", d => countryColor(+d.id, data))
+    .attr("stroke", "var(--border-country)")
+    .attr("stroke-width", 0.4)
+    .on("mousemove", (event, d) => showTooltip(event, d, isoToName, data))
+    .on("mouseleave", hideTooltip);
+}
+
+function countryColor(isoNum, data) {
+  const entry = data[isoNum];
+  if (!entry) return "var(--unvisited)";
+  const n = entry.count;
+  if (n >= 16) return "#2E6040";
+  if (n >= 6)  return "#5A8A63";
+  if (n >= 2)  return "#8FAF80";
+  return "#C8D5BF";
+}
+
+function updateCountryColor(isoNum) {
+  d3.selectAll(".country")
+    .filter(d => +d.id === isoNum)
+    .attr("fill", d => countryColor(+d.id, countryData));
+}
+
+// ── Tooltip ────────────────────────────────────────────────
+function showTooltip(event, d, isoToName, data) {
+  const iso   = +d.id;
+  const name  = isoToName[iso] || "Unknown";
+  const entry = data[iso];
+
+  document.getElementById("tt-name").textContent  = name;
+  document.getElementById("tt-count").textContent = entry
+    ? `${entry.count} book${entry.count !== 1 ? "s" : ""}`
+    : "No books yet";
+
+  const bookList = document.getElementById("tt-books");
+  bookList.innerHTML = "";
+  if (entry) {
+    const shown = entry.books.slice(0, 5);
+    for (const b of shown) {
+      const li = document.createElement("li");
+      li.textContent = b.title;
+      bookList.appendChild(li);
+    }
+    if (entry.books.length > 5) {
+      const li = document.createElement("li");
+      li.textContent = `+ ${entry.books.length - 5} more`;
+      li.style.color = "var(--muted)";
+      bookList.appendChild(li);
+    }
+  }
+
+  tooltip.classList.add("visible");
+  positionTooltip(event);
+}
+
+function hideTooltip() {
+  tooltip.classList.remove("visible");
+}
+
+function positionTooltip(event) {
+  const margin = 14;
+  const tw = tooltip.offsetWidth  || 200;
+  const th = tooltip.offsetHeight || 80;
+  let x = event.clientX + margin;
+  let y = event.clientY + margin;
+  if (x + tw > window.innerWidth  - margin) x = event.clientX - tw - margin;
+  if (y + th > window.innerHeight - margin) y = event.clientY - th - margin;
+  tooltip.style.left = x + "px";
+  tooltip.style.top  = y + "px";
+}
+
+document.addEventListener("mousemove", e => {
+  if (tooltip.classList.contains("visible")) positionTooltip(e);
+});
+
+// ── Stats ─────────────────────────────────────────────────
+function updateStats() {
+  const totalBooks     = Object.values(countryData).reduce((s, v) => s + v.count, 0);
+  const totalCountries = Object.keys(countryData).length;
+  const topEntry       = Object.entries(countryData).sort((a, b) => b[1].count - a[1].count)[0];
+
+  document.getElementById("stat-books").textContent     = totalBooks || "—";
+  document.getElementById("stat-countries").textContent = totalCountries || "—";
+
+  if (topEntry) {
+    const isoToName = {};
+    for (const [name, iso] of Object.entries(COUNTRY_ISO_MAP)) {
+      if (!isoToName[iso]) isoToName[iso] = name;
+    }
+    document.getElementById("stat-top").textContent = isoToName[topEntry[0]] || "—";
+  } else {
+    document.getElementById("stat-top").textContent = "—";
+  }
+}
+
+// ── Cache helpers ─────────────────────────────────────────
+function loadAuthorCache() {
+  try { authorCache = JSON.parse(localStorage.getItem(CACHE_KEY_AUTHORS) || "{}"); }
+  catch { authorCache = {}; }
+}
+
+function saveAuthorCache() {
+  try { localStorage.setItem(CACHE_KEY_AUTHORS, JSON.stringify(authorCache)); }
+  catch {}
+}
+
+function sessionCache(key, value) {
+  if (value !== undefined) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: value }));
+    } catch {}
+    return value;
+  }
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() - parsed.ts > RSS_TTL_MS) return null;
+    return parsed.data;
+  } catch { return null; }
+}
+
+// ── Misc ──────────────────────────────────────────────────
+function setStatus(msg, cls) {
+  statusEl.textContent  = msg;
+  statusEl.className    = cls || "";
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Redraw map on resize
+const resizeObserver = new ResizeObserver(() => {
+  if (worldTopo) renderMap(worldTopo, countryData);
+});
+resizeObserver.observe(document.getElementById("map-container"));
+</script>
+</body>
+</html>
